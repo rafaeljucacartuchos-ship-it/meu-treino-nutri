@@ -139,6 +139,12 @@ function flexToggle(name){const target=document.getElementById("flex-"+name);if(
 const WORKOUT_KEY="mtn-workout-v2";
 function workoutRead(){try{return JSON.parse(localStorage.getItem(WORKOUT_KEY)||"null")}catch{return null}}
 let workout=workoutRead();
+// Restaura diretamente o treino ativo quando o iOS reinicia o PWA em segundo plano.
+const WORKOUT_VIEW_KEY="mtn-workout-view-v1";
+function activeWorkout(){return workout&&!workout.finished&&Number.isInteger(workout.day)&&workout.day>=0&&workout.day<plan.length}
+function workoutViewPosition(){try{return JSON.parse(sessionStorage.getItem(WORKOUT_VIEW_KEY)||"null")}catch{return null}}
+function rememberWorkoutView(){if(tab!=="Treinos"||!activeWorkout())return;try{sessionStorage.setItem(WORKOUT_VIEW_KEY,JSON.stringify({started:workout.started,scrollY:window.scrollY}))}catch(e){}}
+if(activeWorkout()){tab="Treinos";chosen=workout.day}
 function workoutSave(){localStorage.setItem(WORKOUT_KEY,JSON.stringify(workout))}
 const sessionOptionalExercises={
 0:[["Tríceps francês com halter","22 kg","2 × 10–12","75–90 s"],["Crucifixo inverso","A definir","2 × 12–15","60–90 s"]],
@@ -189,7 +195,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 
 function compact(title,body){return '<details class="compact-details"><summary>'+esc(title)+'</summary>'+body+'</details>'}
 function compactMeals(){return meals.map((m,i)=>'<details class="compact-meal" data-meal="'+i+'" '+(swapOpen.startsWith(i+'-')?'open':'')+'><summary>'+esc(m[0])+' · '+kcal(totals(getMeal(i)))+' kcal</summary>'+mealCard(i)+'</details>').join('')}
-function nav(t){tab=t;if(t==="Treinos")chosen=flexToday();render()}
+function nav(t){if(tab==="Treinos")rememberWorkoutView();tab=t;if(t==="Treinos")chosen=activeWorkout()?workout.day:flexToday();render()}
 function render(){const previous=Array.from(document.querySelectorAll('details[open]')).map((e)=>({meal:e.getAttribute('data-meal'),title:e.querySelector('summary')?.textContent||''}));const y=window.scrollY;document.querySelector("#nav").innerHTML=["Hoje","Treinos","Cardápio","Suplementos","Registrar","Evolução","Conta"].map(t=>'<button class="'+(t===tab?"active":"")+'" onclick="nav(\''+t+'\')">'+t+'</button>').join("");let v="";
 if(tab==="Hoje"){v='<section class="home-compact"><h2>O que deseja acessar?</h2><div class="quick-grid"><button onclick="nav(\'Treinos\')"><span>🏋️</span><strong>Treinos</strong></button><button onclick="nav(\'Cardápio\')"><span>🥗</span><strong>Cardápio</strong></button><button onclick="nav(\'Suplementos\')"><span>💊</span><strong>Suplementos</strong></button><button onclick="nav(\'Registrar\')"><span>✍️</span><strong>Registrar</strong></button><button onclick="nav(\'Evolução\')"><span>📈</span><strong>Evolução</strong></button><button onclick="nav(\'Conta\')"><span>⚙️</span><strong>Conta</strong></button></div></section>'}
 if(tab==="Treinos"){v=workoutView()}
@@ -199,5 +205,9 @@ if(tab==="Registrar"){v='<section><h2>Registrar alimentação ou observações</
 if(tab==="Conta"){v=mtnAuthView()+compact('Assistente e informações adicionais',mtnChatView())}
 if(tab==="Evolução"){const logs=getLog().slice().reverse();const measures=logs.filter(x=>x.tipo==="Peso e cintura");v='<section><h2>Evolução</h2><p class="muted">'+measures.length+' registro(s) de peso e cintura. Os gráficos serão exibidos quando houver medidas numéricas suficientes.</p><button onclick="const a=document.createElement(\'a\');a.href=URL.createObjectURL(new Blob([JSON.stringify(getLog(),null,2)],{type:\'application/json\'}));a.download=\'meu-treino-nutri-backup.json\';a.click()">Exportar backup</button>'+compact('Histórico completo',!logs.length?'<p>Nenhum registro ainda.</p>':logs.map(x=>'<article><small>'+new Date(x.at).toLocaleString("pt-BR")+' · '+esc(x.tipo)+'</small><p>'+esc(x.detalhe)+'</p></article>').join(''))+'</section>'}
 document.querySelector("#view").innerHTML=v;document.querySelectorAll('#view details').forEach(e=>{const label=e.querySelector('summary')?.textContent||'';if(previous.some(p=>p.meal!==null&&p.meal===e.getAttribute('data-meal')||p.meal===null&&p.title===label))e.open=true});window.scrollTo(0,y)}
-render();if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
+render();
+if(activeWorkout()&&tab==="Treinos"){const saved=workoutViewPosition();if(saved&&saved.started===workout.started&&Number.isFinite(saved.scrollY)&&saved.scrollY>=0){requestAnimationFrame(()=>window.scrollTo(0,saved.scrollY))}}
+window.addEventListener("pagehide",rememberWorkoutView);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")rememberWorkoutView()});
+if("serviceWorker"in navigator)navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{});
 </script><script src="./sync.js?v=login-fix-8c27d4b"></script></body></html>
