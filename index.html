@@ -202,6 +202,16 @@ function archiveWorkout(session){
   return true;
  }catch(e){console.warn("Falha ao preservar sessao",e);return false}
 }
+function exportFullBackup(){
+ const data={format:"mtn-backup-v2",exportedAt:new Date().toISOString(),records:getLog(),currentWorkout:workoutRead(),archivedWorkouts:workoutArchiveRead(),schedule:flexRead(),nutritionChanges:overrides(),restSound:localStorage.getItem("mtn-rest-sound-enabled-v1")};
+ try{
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob),link=document.createElement("a");
+  link.href=url;link.download="meu-treino-nutri-backup-completo-"+flexDate()+".json";
+  document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }catch(e){alert("Não foi possível exportar o backup: "+e.message)}
+}
 function workoutSave(){localStorage.setItem(WORKOUT_KEY,JSON.stringify(workout))}
 const sessionOptionalExercises={
 0:[["Tríceps francês com halter","22 kg","2 × 10–12","75–90 s"],["Crucifixo inverso","A definir","2 × 12–15","60–90 s"]],
@@ -264,7 +274,7 @@ if(tab==="Cardápio"){v=compact('Resumo nutricional',nutritionSummary())+'<secti
 if(tab==="Suplementos"){v='<section><h2>Suplementos</h2>'+compact('Creatina · 5 g/dia','<p>Evidência forte para força e desempenho em exercícios intensos.</p>')+compact('Whey Growth 80% chocolate · 15 g','<p>Complementa o consumo diário de proteína. Valores dependem do rótulo.</p>')+compact('Beta Pump · 10 g','<p>Composição e cafeína ainda não verificadas; atenção ao sono.</p>')+'</section>'}
 if(tab==="Registrar"){v='<section><h2>Registrar alimentação ou observações</h2><label>Tipo <select id="kind"><option>Refeição</option><option>Peso e cintura</option><option>Suplemento</option><option>Observação</option></select></label><label>Descrição <textarea id="detail" rows="5" style="width:100%" placeholder="Ex.: almoço com 250 g arroz, 100 g feijão..."></textarea></label><button class="primary" onclick="if(document.getElementById(\'detail\').value.trim())addLog(document.getElementById(\'kind\').value,document.getElementById(\'detail\').value)">Salvar registro</button><p class="muted">Para enviar fotos ou conversar por voz, abra este projeto no aplicativo ChatGPT. A ligação automática ainda não está implementada.</p></section>'}
 if(tab==="Conta"){v=mtnAuthView()+compact('Assistente e informações adicionais',mtnChatView())}
-if(tab==="Evolução"){const logs=getLog().slice().reverse();const measures=logs.filter(x=>x.tipo==="Peso e cintura");v='<section><h2>Evolução</h2><p class="muted">'+measures.length+' registro(s) de peso e cintura. Os gráficos serão exibidos quando houver medidas numéricas suficientes.</p><button onclick="const a=document.createElement(\'a\');a.href=URL.createObjectURL(new Blob([JSON.stringify(getLog(),null,2)],{type:\'application/json\'}));a.download=\'meu-treino-nutri-backup.json\';a.click()">Exportar backup</button>'+compact('Histórico completo',!logs.length?'<p>Nenhum registro ainda.</p>':logs.map(x=>'<article><small>'+new Date(x.at).toLocaleString("pt-BR")+' · '+esc(x.tipo)+'</small><p>'+esc(x.detalhe)+'</p></article>').join(''))+'</section>'}
+if(tab==="Evolução"){const logs=getLog().slice().reverse();const measures=logs.filter(x=>x.tipo==="Peso e cintura");v='<section><h2>Evolução</h2><p class="muted">'+measures.length+' registro(s) de peso e cintura. Os gráficos serão exibidos quando houver medidas numéricas suficientes.</p><button onclick="exportFullBackup()">Exportar backup completo</button><p class="muted">Inclui registros, sessão atual, sessões arquivadas, agenda e trocas alimentares. Guarde o arquivo em local seguro.</p>'+compact('Histórico completo',!logs.length?'<p>Nenhum registro ainda.</p>':logs.map(x=>'<article><small>'+new Date(x.at).toLocaleString("pt-BR")+' · '+esc(x.tipo)+'</small><p>'+esc(x.detalhe)+'</p></article>').join(''))+'</section>'}
 document.querySelector("#view").innerHTML=v;document.querySelectorAll('#view details').forEach(e=>{const label=e.querySelector('summary')?.textContent||'';if(previous.some(p=>p.meal!==null&&p.meal===e.getAttribute('data-meal')||p.meal===null&&p.title===label))e.open=true});window.scrollTo(0,y)}
 render();
 if(activeWorkout()&&tab==="Treinos"){const saved=workoutViewPosition();if(saved&&saved.started===workout.started&&Number.isFinite(saved.scrollY)&&saved.scrollY>=0){requestAnimationFrame(()=>window.scrollTo(0,saved.scrollY))}}
