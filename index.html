@@ -228,12 +228,12 @@ function flexAutoReplan(status){
  const date=flexDate(),old=flexEntry(date),planned=flexAssigned(date);
  if(old?.status==="completed"||old?.status==="partial")return alert("Este dia ja tem treino registrado; o historico nao sera alterado.");
  if(activeWorkout()&&flexDate(new Date(workout.started))===date)return alert("Ha treino em andamento. Finalize antes de reagendar.");
- if(old?.status==="rest"||planned===6)return alert("Hoje ja esta marcado como descanso.");
+ if(old?.status==="rest"||old?.status==="missed"||planned===6)return alert("Hoje ja esta marcado como descanso ou adiado.");
  if(!confirm("Marcar hoje como "+(status==="rest"?"descanso":"adiado")+" e reorganizar os proximos treinos automaticamente?"))return;
  const before=JSON.parse(JSON.stringify(flexSchedule)),next=JSON.parse(JSON.stringify(flexSchedule));
  const dates=Array.from({length:15},(_,i)=>flexAdd(date,i));
  // Os dias futuros concluidos, iniciados ou de descanso registrado sao imutaveis.
- const blocked=d=>{const e=next[d];return e?.status==="completed"||e?.status==="partial"||e?.status==="reported"||e?.status==="missed"||(e?.status==="rest"&&e?.replanBy!==date)};
+ const blocked=d=>{const e=next[d];return e?.status==="completed"||e?.status==="partial"||e?.status==="reported"||e?.status==="missed"||(e?.status==="rest"&&Boolean(e?.replanBy||e?.manualRest||!String(e?.notes||"").includes("Programacao individualizada")))};
  const queue=[planned];
  for(const d of dates.slice(1)){
   const e=next[d],idx=flexAssigned(d);
